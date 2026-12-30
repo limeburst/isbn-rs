@@ -551,4 +551,16 @@ mod test {
                 .is_ok()
         );
     }
+
+    #[test]
+    fn test_isbn10_check_digit_not_in_segment() {
+        let range = IsbnRange::from_path("./isbn-ranges/RangeMessage.xml").unwrap();
+        for (isbn10, hyphenated) in [
+            ("999019999X", "99901-99-99-X"),
+            ("999144999X", "99914-4-999-X"),
+        ] {
+            let isbn10 = Isbn::from_str(isbn10).unwrap();
+            assert_eq!(range.hyphenate(&isbn10).unwrap().as_str(), hyphenated);
+        }
+    }
 }

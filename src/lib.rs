@@ -269,8 +269,10 @@ impl IsbnObject for Isbn10 {
     }
 
     fn segment(&self, base: usize) -> u32 {
+        // Only the body: the check digit is not part of any range.
+        let body = &self.digits[..9];
         (0..7).fold(0, |s, i| {
-            s + u32::from(*self.digits.get(base + i).unwrap_or(&0)) * 10_u32.pow(6 - i as u32)
+            s + u32::from(*body.get(base + i).unwrap_or(&0)) * 10_u32.pow(6 - i as u32)
         })
     }
 
@@ -433,8 +435,10 @@ impl IsbnObject for Isbn13 {
     }
 
     fn segment(&self, base: usize) -> u32 {
-        (3..9).fold(0, |s, i| {
-            s + u32::from(*self.digits.get(base + i).unwrap_or(&0)) * 10_u32.pow(9 - i as u32)
+        // Only the body: the check digit is not part of any range.
+        let body = &self.digits[3..12];
+        (0..7).fold(0, |s, i| {
+            s + u32::from(*body.get(base + i).unwrap_or(&0)) * 10_u32.pow(6 - i as u32)
         })
     }
 
@@ -772,5 +776,32 @@ mod tests {
         let mut a = [10; 13];
         a[12] = Isbn13::calculate_check_digit(&a);
         assert!(Isbn13::new(a).is_err());
+    }
+
+    #[test]
+    fn test_isbn10_check_digit_not_in_segment() {
+        // An 'X' check digit (10) used to carry into the registrant digits.
+        for (isbn10, hyphenated10, hyphenated13) in [
+            ("999019999X", "99901-99-99-X", "978-99901-99-99-4"),
+            ("999144999X", "99914-4-999-X", "978-99914-4-999-9"),
+        ] {
+            let isbn10 = Isbn10::from_str(isbn10).unwrap();
+            let isbn13 = Isbn13::from(isbn10);
+            assert_eq!(isbn10.hyphenate().unwrap().as_str(), hyphenated10);
+            assert_eq!(isbn13.hyphenate().unwrap().as_str(), hyphenated13);
+            assert_eq!(isbn10.registration_group(), isbn13.registration_group());
+        }
+    }
+
+    #[test]
+    fn test_segment_digits() {
+        let isbn10 = Isbn10::from_str("999019999X").unwrap();
+        let isbn13 = Isbn13::from(isbn10);
+
+        // All seven digits are read, and the check digit never is.
+        for (base, segment) in [(0, 9_990_199), (2, 9_019_999), (5, 9_999_000)] {
+            assert_eq!(isbn10.segment(base), segment);
+            assert_eq!(isbn13.segment(base), segment);
+        }
     }
 }
